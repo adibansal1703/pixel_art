@@ -1,0 +1,14 @@
+# Pictures, and GIFs made from them, stay on your own computer
+*.png
+*.jpg
+*.jpeg
+*.gif
+*.webp
+*.heic
+
+# Python
+.venv/
+__pycache__/
+
+# Added by an editor extension
+.github/modernize/
