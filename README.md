@@ -43,4 +43,4 @@ GIFs have no sound, so in the GIF the stars fly at a steady speed.
 
 ## Music
 
-`tune.wav` is a short clip of *Hamari Adhuri Kahani*, sung by Arijit Singh. The rights belong to its owners. Without this file the tool plays silently.
+`tune.wav` is a short clip of *Hamari Adhuri Kahani*, sung by Arijit Singh, music by Jeet Gannguli. The rights belong to its owners. Without this file the tool plays silently.

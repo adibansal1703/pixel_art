@@ -26,7 +26,7 @@ BEHIND = 0.75                  # brightness of the photo behind the colored star
 FLIGHT = 4.0                   # seconds each star takes to fly home
 SWEEP = 3.0                    # seconds for the build to cross left to right
 JITTER = 2.0                   # random extra delay, so they don't move in rows
-SPLASH = 6.3                   # seconds for the color to spread over the finished picture
+SPLASH = 8.2                   # seconds for the color to spread over the finished picture
 BURST = 1.6                    # seconds for the picture to fly apart on a replay
 SWIRL = 90                     # how much the paths curve
 TWINKLE = 1                    # sparkle strength once the picture is complete; 0 = off
@@ -34,7 +34,7 @@ TOTAL = FLIGHT + SWEEP + JITTER     # by now the picture is complete, in black a
 END = TOTAL + SPLASH                # ... and by now in full color
 
 SLOW, FAST = 0.4, 2.0          # how far the tune can slow the stars down or speed them up
-PHOTO_AT = 10.4                # second of the tune when the stars are all home: as the fourth line begins
+PHOTO_AT = 10.3                # second of the tune when the stars are all home: just before a long, held note
 
 
 def smooth(p):
@@ -185,7 +185,7 @@ def choose_photo():
 
 
 def follow_tune():
-    """Returns speed(seconds): how fast the stars should move at that moment of the tune, 1 being normal.
+    """Returns clock(seconds): how far the stars have got by that second of the tune.
     They speed up as the music swells, slow down when it pauses, and are all home at PHOTO_AT."""
     with wave.open(str(TUNE)) as file:
         rate, channels = file.getframerate(), file.getnchannels()
@@ -195,8 +195,13 @@ def follow_tune():
     loudness = np.sqrt((sound.astype(np.float32) ** 2).mean(1)) + 1
     loudness = np.convolve(np.pad(loudness, 4, mode="wrap"), np.ones(9) / 9, "valid")   # so nothing jerks
     speeds = np.clip((loudness / loudness.mean()) ** 3, SLOW, FAST)     # ** 3 makes the swells stand out
-    speeds *= TOTAL / PHOTO_AT / speeds[:round(PHOTO_AT * rate / block)].mean()
-    return lambda seconds: speeds[int(seconds * rate / block) % len(speeds)]
+    at = np.arange(len(speeds) + 1) * block / rate
+    moved = np.append(0, np.cumsum(speeds)) * block / rate
+
+    def clock(seconds):
+        return seconds // at[-1] * moved[-1] + np.interp(seconds % at[-1], at, moved)     # the tune repeats
+    scale = TOTAL / clock(PHOTO_AT)
+    return lambda seconds: clock(seconds) * scale
 
 
 def play_sound(path):
@@ -212,7 +217,7 @@ def show(art, close_after=None):
     import tkinter as tk
     from PIL import ImageTk
     tune = str(TUNE) if winsound and TUNE.exists() else None
-    speed = follow_tune() if tune else None
+    stars = follow_tune() if tune else None
     root = tk.Tk()
     root.title("Pixel art")
     root.configure(bg="black")
@@ -233,9 +238,10 @@ def show(art, close_after=None):
     def tick():
         nonlocal last, t, clock, glow, frames, running
         now = time.perf_counter()
-        step, last = now - last, now
-        if tune_began:
-            step *= speed(now - tune_began)                 # the stars speed up and slow down with the tune
+        step = now - last
+        if tune_began:                                      # the stars keep to the tune, even if the computer is slow
+            step = stars(now - tune_began) - stars(max(last - tune_began, 0))
+        last = now
         if t < 0 <= t + step and loud:
             music(True)                                     # on a replay, the tune starts when the stars do
         t, clock = min(t + step, END), clock + step
